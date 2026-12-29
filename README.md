@@ -1,97 +1,113 @@
-# MedCore HMS
+# Netflix Watch Spaces
 
-A hospital management platform that brings appointments, medical records, prescriptions, lab, pharmacy and billing into one role-based web application. Several hospitals can use one deployment, and each sees only its own data.
+A watch party web app. Friends watch the same video in sync, chat, and ask an AI co-pilot about what is on screen.
+
+> **Status:** in development. A box is ticked only when the feature works.
 
 ## Features
 
-- **Secure sign-in:** email OTP verification, JWT access tokens and rotating refresh tokens
-- **Role-based access:** Super Admin, Hospital Admin, Doctor, Nurse, Receptionist, Lab Technician, Pharmacist, Accountant and Patient
-- **Hospital setup:** hospital onboarding, departments and doctor profiles
-- **Appointments:** weekly doctor schedules, slot booking and double-booking prevention
-- **Medical records:** vitals, diagnosis, treatment plan and allergies
-- **Prescriptions:** medicine search, dosage details and PDF download
-- **Laboratory:** test orders, result upload and report approval
-- **Pharmacy:** batch inventory, FIFO dispensing, expiry and low-stock alerts
-- **Billing:** itemised invoices, cash and Razorpay payments
-- **Notifications:** email and real-time in-app alerts
-- **Dashboards and patient portal:** role-specific views, records, reports and invoices
+- [ ] Register and log in (JWT with refresh token)
+- [ ] Roles: viewer, host, admin
+- [ ] Watch rooms with invite codes
+- [ ] Synchronized play, pause and seek
+- [ ] Chat, typing indicator, reactions, online list and reconnect
+- [ ] Host controls: mute, remove, lock, transfer host
+- [ ] AI questions and answers with sources
+- [ ] Trivia cards at set times
+- [ ] Subtitle swap and group voting
+- [ ] Recommendations
+- [ ] Dashboard and room statistics
+- [ ] Admin timeline upload with validation
 
-## Tech Stack
+## Tech stack
 
-| Layer | Technologies |
+Track: **Full-stack, Java**
+
+| Part | Technology |
 | --- | --- |
-| Backend | Java 21, Spring Boot, Spring Security, Spring Data JPA, Flyway |
-| Frontend | React, Vite, React Router, Tailwind CSS, TanStack Query, Zustand |
-| Database | PostgreSQL 16 |
-| Real time | Spring WebSocket (STOMP) |
-| API documentation | springdoc-openapi (Swagger UI) |
-| Testing | JUnit 5, Mockito, Testcontainers, Vitest, Playwright |
-| DevOps | Docker Compose, GitHub Actions, Nginx |
+| Frontend | React (JavaScript), Vite |
+| Backend | Java 25, Spring Boot 4.2, Spring WebFlux |
+| Real time | WebSockets |
+| Database | PostgreSQL, Spring Data JPA, Flyway |
+| Security | Spring Security, JWT |
+| AI | Gemini API |
+| Testing | JUnit, Mockito, Testcontainers |
 
-## Project Structure
+## Architecture
 
-```text
-medcore/
-├── backend/          Spring Boot REST API
-├── frontend/         React application
-├── docker-compose.yml
-├── nginx.conf
-└── .env.example
+```
+Browser (React)
+   |-- REST ------> Spring Boot API ----> PostgreSQL
+   |-- WebSocket -> Sync gateway -------> AI engine ----> Gemini API
 ```
 
-## Getting Started
+The server holds the playback state of each room. Only the host can change it.
 
-### Prerequisites
+## Project structure
 
-- Java 21
-- Node.js 22.12 or newer
-- Docker Desktop
-- Git
+```
+.
+├── backend/    Spring Boot application
+├── frontend/   React application
+└── README.md
+```
 
-### 1. Clone the repository
+## Setup
+
+### 1. Requirements
+
+JDK 25, Node.js (latest LTS), Docker Desktop, Git, and a Gemini API key.
+
+### 2. Clone the repository
 
 ```bash
-git clone https://github.com/<your-username>/medcore-hms.git
-cd medcore-hms
+git clone https://github.com/<your-username>/<your-repo>.git
+cd <your-repo>
 ```
 
-### 2. Configure environment variables
+### 3. Set environment variables
 
-```bash
-cp .env.example .env
-```
-
-| Variable | Purpose |
+| Variable | Example or meaning |
 | --- | --- |
-| `DB_URL` | JDBC URL, for example `jdbc:postgresql://localhost:5432/medcore` |
-| `DB_USERNAME`, `DB_PASSWORD` | Database credentials |
-| `JWT_SECRET` | Random secret of at least 256 bits |
-| `FIELD_ENCRYPTION_KEY` | Key for encrypting diagnosis and notes |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Email delivery |
-| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Razorpay test mode |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/watchparty` |
+| `SPRING_DATASOURCE_USERNAME` | `postgres` |
+| `SPRING_DATASOURCE_PASSWORD` | Your database password |
+| `DB_PASSWORD` | The same password, used by Docker |
+| `JWT_SECRET` | A long random text, at least 32 characters |
+| `GEMINI_API_KEY` | Your API key |
 
-### 3. Start the database
+On macOS or Linux use `export NAME=value`. On Windows PowerShell use `$env:NAME="value"`.
+
+Never commit passwords or keys.
+
+### 4. Start the database
+
+macOS or Linux:
 
 ```bash
-docker compose up -d postgres
+docker run --name watchdb -e POSTGRES_PASSWORD="$DB_PASSWORD" -e POSTGRES_DB=watchparty -p 5432:5432 -d postgres
 ```
 
-### 4. Run the backend
+Windows PowerShell:
 
-On macOS, Linux or Git Bash:
+```powershell
+docker run --name watchdb -e POSTGRES_PASSWORD="$env:DB_PASSWORD" -e POSTGRES_DB=watchparty -p 5432:5432 -d postgres
+```
+
+Next time, run `docker start watchdb`.
+
+### 5. Start the backend
 
 ```bash
-set -a; source .env; set +a
 cd backend
 ./mvnw spring-boot:run
 ```
 
-- API: `http://localhost:8080`
-- Swagger UI: `http://localhost:8080/swagger-ui.html`
+On Windows use `.\mvnw.cmd spring-boot:run`. The API runs at `http://localhost:8080`.
 
-### 5. Run the frontend
+### 6. Start the frontend
 
-In a second terminal, from the project root:
+Open a second terminal in the project folder.
 
 ```bash
 cd frontend
@@ -101,22 +117,54 @@ npm run dev
 
 Open `http://localhost:5173`.
 
-## Running Tests
+## API (planned)
 
-From the project root:
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| POST | `/api/v1/auth/register` | Create an account |
+| POST | `/api/v1/auth/login` | Log in |
+| POST | `/api/v1/auth/refresh` | Get a new token |
+| GET | `/api/v1/titles` | List videos |
+| GET | `/api/v1/titles/{id}/timeline?from=&to=` | Timeline entries |
+| POST | `/api/v1/admin/titles/{id}/timeline` | Upload a timeline (admin) |
+| POST | `/api/v1/watch-spaces` | Create a room |
+| POST | `/api/v1/watch-spaces/join` | Join a room |
+| POST | `/api/v1/watch-spaces/{id}/ai/ask` | Ask the AI |
+| GET | `/api/v1/recommendations` | Recommended videos |
+| GET | `/api/v1/dashboard` | User history |
+| GET | `/api/v1/watch-spaces/{id}/analytics` | Room statistics |
+
+## WebSocket events (planned)
+
+Message format: `{ event, watchSpaceId, payload, ts }`
+
+- `room.playback.update`
+- `room.presence.update`
+- `room.chat.message`
+- `room.ai.trivia`, `room.ai.answer`
+- `room.variation.voteOpen`, `room.variation.applied`
+- `room.sync.ping`, `room.sync.pong`
+
+## Tests
 
 ```bash
-(cd backend && ./mvnw verify)
-(cd frontend && npm test)
+cd backend
+./mvnw test
 ```
 
-Docker must be running for the backend integration tests.
+## Performance
 
-## Security
+| Measure | Target | Measured |
+| --- | --- | --- |
+| Sync difference between users | under 100 ms (limit 250 ms) | Not measured yet |
+| API response (P95) | under 200 ms | Not measured yet |
+| AI answer (P95) | under 3 s | Not measured yet |
 
-- Passwords hashed with BCrypt (strength 12)
-- Hospital data isolation enforced on the server
-- Sensitive medical fields encrypted at rest
-- Audit log for create, update and delete actions
-- Secrets kept in environment variables, never in Git
+## Known limitations
 
+- Runs locally; not deployed for public use.
+- Uses sample videos and generated test data.
+
+## Author
+
+Rajeshwari
